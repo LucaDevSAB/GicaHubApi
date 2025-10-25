@@ -1,0 +1,152 @@
+-- 🌌 Gica Hub v6 – KRNL / Mobile kompatibel
+-- Auto-Pet-Finder mit Cloud API
+-- Passwort / Key: Luca123
+-- Lila, bewegbares UI, Start/Stop Buttons
+
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local LP = Players.LocalPlayer or Players.PlayerAdded:Wait()
+
+-- =======================
+-- Konfiguration
+-- =======================
+local Svt = {
+    SelectedPet = "Los Combinasion",
+    FinderActive = false,
+    API_URL = "https://petfinder-api-v3.vercel.app/api/checkPet",
+}
+
+-- =======================
+-- Prüft Base nach Pet (lokal, optional)
+-- =======================
+local function baseHasPet(petName)
+    for _, base in pairs(Workspace:GetChildren()) do
+        if base:IsA("Model") or base:IsA("Folder") then
+            for _, obj in pairs(base:GetDescendants()) do
+                if obj:IsA("StringValue") or obj:IsA("ObjectValue") or obj:IsA("IntValue") or obj:IsA("NumberValue") then
+                    local ok, val = pcall(function() return tostring(obj.Value) end)
+                    if ok and val:lower():match(petName:lower()) then
+                        return true, base.Name
+                    end
+                elseif obj:IsA("MeshPart") or obj:IsA("Part") then
+                    if obj.Name:lower():match(petName:lower()) then
+                        return true, base.Name
+                    end
+                end
+            end
+        end
+    end
+    return false, nil
+end
+
+-- =======================
+-- Start / Stop Finder
+-- =======================
+local function startFinder()
+    if Svt.FinderActive then return end
+    Svt.FinderActive = true
+    print("✅ Auto-Finder gestartet für Pet:", Svt.SelectedPet)
+
+    spawn(function()
+        while Svt.FinderActive do
+            -- API abfragen
+            local success, response = pcall(function()
+                return HttpService:GetAsync(Svt.API_URL.."?"..HttpService:UrlEncode("pet="..Svt.SelectedPet.."&key=Luca123"))
+            end)
+
+            if not success then
+                warn("❌ API konnte nicht erreicht werden:", response)
+                wait(3)
+                continue
+            end
+
+            local data = HttpService:JSONDecode(response)
+            if data.found then
+                print("✅ Pet gefunden auf Server:", data.server)
+                -- Teleport zum Server
+                local hopSuccess, hopErr = pcall(function()
+                    TeleportService:TeleportToPlaceInstance(game.PlaceId, data.server, LP)
+                end)
+                if not hopSuccess then
+                    warn("❌ Fehler beim Hoppen:", hopErr)
+                end
+                return
+            else
+                print("🔁 Kein Treffer, Suche läuft weiter...")
+                wait(3)
+            end
+        end
+    end)
+end
+
+local function stopFinder()
+    Svt.FinderActive = false
+    print("⏹️ Auto-Finder gestoppt")
+end
+
+-- =======================
+-- GUI
+-- =======================
+local function createUI()
+    local parent = LP:FindFirstChild("PlayerGui") or game:GetService("CoreGui")
+    pcall(function() parent:FindFirstChild("GicaHubUI"):Destroy() end)
+
+    local screen = Instance.new("ScreenGui")
+    screen.Name = "GicaHubUI"
+    screen.Parent = parent
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 300, 0, 180)
+    frame.Position = UDim2.new(0.5,-150,0.5,-90)
+    frame.BackgroundColor3 = Color3.fromRGB(60,0,130)
+    frame.BackgroundTransparency = 0.2
+    frame.ClipsDescendants = true
+    frame.Parent = screen
+    frame.Active = true
+    frame.Draggable = true -- smooth movable per touch
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1,-20,0,28)
+    title.Position = UDim2.new(0,10,0,10)
+    title.BackgroundTransparency = 1
+    title.Text = "Gica Hub Pet Finder"
+    title.TextColor3 = Color3.fromRGB(255,255,255)
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 18
+    title.Parent = frame
+
+    -- Start Button
+    local startBtn = Instance.new("TextButton")
+    startBtn.Size = UDim2.new(1,-20,0,32)
+    startBtn.Position = UDim2.new(0,10,0,50)
+    startBtn.Text = "Start Finder"
+    startBtn.BackgroundColor3 = Color3.fromRGB(120,0,200)
+    startBtn.TextColor3 = Color3.fromRGB(255,255,255)
+    startBtn.Font = Enum.Font.GothamBold
+    startBtn.TextSize = 16
+    startBtn.Parent = frame
+    startBtn.MouseButton1Click:Connect(startFinder)
+
+    -- Stop Button
+    local stopBtn = Instance.new("TextButton")
+    stopBtn.Size = UDim2.new(1,-20,0,32)
+    stopBtn.Position = UDim2.new(0,10,0,95)
+    stopBtn.Text = "Stop Finder"
+    stopBtn.BackgroundColor3 = Color3.fromRGB(200,0,120)
+    stopBtn.TextColor3 = Color3.fromRGB(255,255,255)
+    stopBtn.Font = Enum.Font.GothamBold
+    stopBtn.TextSize = 16
+    stopBtn.Parent = frame
+    stopBtn.MouseButton1Click:Connect(stopFinder)
+end
+
+-- =======================
+-- GUI erstellen
+-- =======================
+createUI()
+
+print("✅ Gica Hub v6 – Auto-Pet Finder ready. Script completed.")
